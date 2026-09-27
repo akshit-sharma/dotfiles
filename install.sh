@@ -24,10 +24,28 @@ fi
 echo "Stowing packages into $HOME..."
 cd "$DOTFILES_DIR"
 
+# Pre-clean physical empty target directories so Stow creates directory-level symlinks
+TARGET_DIRS=(
+    "$HOME/.bashrc.d"
+    "$HOME/.config/nvim"
+    "$HOME/.config/tmux"
+    "$HOME/.config/wezterm"
+    "$HOME/.config/theme"
+)
+
+for target in "${TARGET_DIRS[@]}"; do
+    if [[ -d "$target" && ! -L "$target" ]]; then
+        if [[ -z "$(find "$target" -type f 2>/dev/null)" ]]; then
+            echo " -> Removing empty physical directory to ensure directory-level symlink: $target"
+            rm -rf "$target"
+        fi
+    fi
+done
+
 for pkg in "${PACKAGES[@]}"; do
     if [[ -d "$pkg" ]]; then
         echo " -> Stowing package: $pkg"
-        stow --target="$HOME" "$pkg"
+        stow -R --target="$HOME" "$pkg"
     fi
 done
 

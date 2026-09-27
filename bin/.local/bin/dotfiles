@@ -50,6 +50,23 @@ cmd_stow() {
     check_stow
     echo "Stowing dotfile packages into $HOME..."
     cd "$DOTFILES_DIR"
+
+    local target_dirs=(
+        "$HOME/.bashrc.d"
+        "$HOME/.config/nvim"
+        "$HOME/.config/tmux"
+        "$HOME/.config/wezterm"
+        "$HOME/.config/theme"
+    )
+    for target in "${target_dirs[@]}"; do
+        if [[ -d "$target" && ! -L "$target" ]]; then
+            if [[ -z "$(find "$target" -type f 2>/dev/null)" ]]; then
+                echo " -> Removing empty physical directory: $target"
+                rm -rf "$target"
+            fi
+        fi
+    done
+
     for pkg in "${PACKAGES[@]}"; do
         if [[ -d "$pkg" ]]; then
             stow -v -R --target="$HOME" "$pkg"
