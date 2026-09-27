@@ -46,37 +46,53 @@ cmd_status() {
     done
 }
 
+get_package_target() {
+    case "$1" in
+        bash) echo "$HOME/.bashrc.d" ;;
+        nvim) echo "$HOME/.config/nvim" ;;
+        tmux) echo "$HOME/.config/tmux" ;;
+        wezterm) echo "$HOME/.config/wezterm" ;;
+        theme) echo "$HOME/.config/theme" ;;
+        *) echo "" ;;
+    esac
+}
+
 cmd_stow() {
     check_stow
-    echo "Stowing dotfile packages into $HOME..."
+    shift 1 2>/dev/null || true
+
+    local selected_pkgs=()
+    if [[ $# -eq 0 ]] || [[ "$1" == "all" ]]; then
+        selected_pkgs=("${PACKAGES[@]}")
+    else
+        selected_pkgs=("$@")
+    fi
+
+    echo "Stowing packages into $HOME: ${selected_pkgs[*]}"
     cd "$DOTFILES_DIR"
 
-    local target_dirs=(
-        "$HOME/.bashrc.d"
-        "$HOME/.config/nvim"
-        "$HOME/.config/tmux"
-        "$HOME/.config/wezterm"
-        "$HOME/.config/theme"
-    )
-    for target in "${target_dirs[@]}"; do
-        if [[ -d "$target" && ! -L "$target" ]]; then
-            if [[ -z "$(find "$target" -type f 2>/dev/null)" ]]; then
-                echo " -> Removing empty physical directory: $target"
-                rm -rf "$target"
+    for pkg in "${selected_pkgs[@]}"; do
+        if [[ ! -d "$pkg" ]]; then
+            echo " -> Warning: Package '$pkg' not found in $DOTFILES_DIR. Skipping."
+            continue
+        fi
+
+        local target_dir
+        target_dir=$(get_package_target "$pkg")
+        if [[ -n "$target_dir" && -d "$target_dir" && ! -L "$target_dir" ]]; then
+            if [[ -z "$(find "$target_dir" -type f 2>/dev/null)" ]]; then
+                echo " -> Cleaning empty physical directory for $pkg: $target_dir"
+                rm -rf "$target_dir"
             fi
         fi
-    done
 
-    for pkg in "${PACKAGES[@]}"; do
-        if [[ -d "$pkg" ]]; then
-            stow -v -R --target="$HOME" "$pkg"
-        fi
+        stow -v -R --target="$HOME" "$pkg"
     done
     echo "Stow complete."
 }
 
 cmd_restow() {
-    cmd_stow
+    cmd_stow "$@"
 }
 
 cmd_unstow() {

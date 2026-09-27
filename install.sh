@@ -6,6 +6,18 @@ set -e
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGES=(bash nvim tmux wezterm git bin theme kde)
 
+# Package Registry: Maps package to its top-level target directory in $HOME
+get_package_target() {
+    case "$1" in
+        bash) echo "$HOME/.bashrc.d" ;;
+        nvim) echo "$HOME/.config/nvim" ;;
+        tmux) echo "$HOME/.config/tmux" ;;
+        wezterm) echo "$HOME/.config/wezterm" ;;
+        theme) echo "$HOME/.config/theme" ;;
+        *) echo "" ;;
+    esac
+}
+
 echo "=========================================="
 echo "    Akshit Sharma's Dotfiles Installer    "
 echo "=========================================="
@@ -21,34 +33,36 @@ if ! command -v stow &>/dev/null; then
     exit 1
 fi
 
-echo "Stowing packages into $HOME..."
+# Parse target packages: default is "all"
+SELECTED_PACKAGES=()
+if [[ $# -eq 0 ]] || [[ "$1" == "all" ]]; then
+    SELECTED_PACKAGES=("${PACKAGES[@]}")
+else
+    SELECTED_PACKAGES=("$@")
+fi
+
+echo "Target package(s): ${SELECTED_PACKAGES[*]}"
 cd "$DOTFILES_DIR"
 
-# Pre-clean physical empty target directories so Stow creates directory-level symlinks
-TARGET_DIRS=(
-    "$HOME/.bashrc.d"
-    "$HOME/.config/nvim"
-    "$HOME/.config/tmux"
-    "$HOME/.config/wezterm"
-    "$HOME/.config/theme"
-)
+for pkg in "${SELECTED_PACKAGES[@]}"; do
+    if [[ ! -d "$pkg" ]]; then
+        echo " -> Warning: Package directory '$pkg' does not exist in $DOTFILES_DIR. Skipping."
+        continue
+    fi
 
-for target in "${TARGET_DIRS[@]}"; do
-    if [[ -d "$target" && ! -L "$target" ]]; then
-        if [[ -z "$(find "$target" -type f 2>/dev/null)" ]]; then
-            echo " -> Removing empty physical directory to ensure directory-level symlink: $target"
-            rm -rf "$target"
+    # Clean target directory ONLY if installing that specific package
+    target_dir=$(get_package_target "$pkg")
+    if [[ -n "$target_dir" && -d "$target_dir" && ! -L "$target_dir" ]]; then
+        if [[ -z "$(find "$target_dir" -type f 2>/dev/null)" ]]; then
+            echo " -> Cleaning empty physical directory for $pkg: $target_dir"
+            rm -rf "$target_dir"
         fi
     fi
-done
 
-for pkg in "${PACKAGES[@]}"; do
-    if [[ -d "$pkg" ]]; then
-        echo " -> Stowing package: $pkg"
-        stow -R --target="$HOME" "$pkg"
-    fi
+    echo " -> Stowing package: $pkg"
+    stow -R --target="$HOME" "$pkg"
 done
 
 echo ""
-echo "All packages stowed successfully!"
+echo "Installation complete!"
 echo "Run 'dotfiles status' to check package symlinks."
