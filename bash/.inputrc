@@ -1,0 +1,14 @@
+# ~/.inputrc - GNU Readline Initialization
+
+$include /etc/inputrc
+
+# Navigation in command history: Alt-k (previous) and Alt-j (next)
+"\ek": previous-history
+"\eK": previous-history
+"\M-k": previous-history
+"\M-K": previous-history
+"\ej": next-history
+"\eJ": next-history
+"\M-j": next-history
+"\M-J": next-history
+

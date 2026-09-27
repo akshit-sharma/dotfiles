@@ -147,9 +147,6 @@ if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
     exit 0
 fi
 
-# Ensure history directory exists
-mkdir -p "$HISTDIR"
-
 # Create new session in detached mode
 tmux new-session -d -s "$SESSION_NAME" -c "$WORK_DIR" -n "editor"
 
@@ -163,10 +160,6 @@ for idx in "${!WINDOW_NAMES[@]}"; do
     if [[ "$win_num" -gt 1 ]]; then
         tmux new-window -t "$SESSION_NAME:$win_num" -n "$win_name" -c "$WORK_DIR"
     fi
-
-    # Set window-specific history file
-    hist_file="$HISTDIR/${SESSION_NAME}.${win_num}.sh"
-    tmux send-keys -t "$SESSION_NAME:$win_num" "export HISTFILE=\"$hist_file\"; export HISTSIZE=10000; export HISTFILESIZE=20000; shopt -s histappend; history -c; history -r" C-m
 
     # Activate virtual environment if available
     if [[ -n "$VENV_PATH" && -f "$VENV_PATH/bin/activate" ]]; then
