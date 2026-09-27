@@ -20,3 +20,11 @@ __pycache__/
 
 # Local backup archives
 archive_backup/*.tar.gz
+
+# Unversioned local machine configs
+*.local
+.bashrc.local
+
+# External plugin manager directories
+tmux/plugins/
+plugins/

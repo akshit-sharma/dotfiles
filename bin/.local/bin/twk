@@ -59,20 +59,32 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-# Interactive mode selection with FZF if no session provided or -i flag passed
-if [[ -z "$SESSION_NAME" && -z "$WORK_DIR" ]] || [[ "$INTERACTIVE" == true ]]; then
+# Determine if FZF selection prompt should be triggered
+SHOULD_SELECT=false
+if [[ "$INTERACTIVE" == true ]]; then
+    SHOULD_SELECT=true
+elif [[ -z "$SESSION_NAME" && -z "$WORK_DIR" ]]; then
+    if [[ "$PWD" == "$HOME" ]]; then
+        SHOULD_SELECT=true
+    fi
+fi
+
+# Interactive mode selection with FZF if triggered
+if [[ "$SHOULD_SELECT" == true ]]; then
     if command -v fzf &>/dev/null; then
-        # Gather active tmux sessions & candidate project directories
+        # Gather active tmux sessions & candidate top-level project directories
         CHOICES=$(
             {
                 # Active sessions
                 tmux list-sessions -F '[SESSION] #S' 2>/dev/null || true
-                # Project directories in ~/Projects
+                # Direct top-level project directories in ~/Projects (maxdepth 1)
                 if [[ -d "$PROJECT_HOME" ]]; then
-                    find "$PROJECT_HOME" -maxdepth 2 -mindepth 1 -type d ! -path '*/.*' -exec printf '[PROJECT] %s\n' {} + 2>/dev/null
+                    find "$PROJECT_HOME" -maxdepth 1 -mindepth 1 -type d ! -path '*/.*' -exec printf '[PROJECT] %s\n' {} + 2>/dev/null
                 fi
-                # Current directory option
-                printf '[DIR] %s\n' "$PWD"
+                # Current directory option (if not in HOME)
+                if [[ "$PWD" != "$HOME" ]]; then
+                    printf '[DIR] %s\n' "$PWD"
+                fi
             } | sort -u
         )
 
