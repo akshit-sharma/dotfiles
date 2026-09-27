@@ -1,0 +1,128 @@
+# General Settings
+set -g status-interval 1
+set -g escape-time 10
+set -g repeat-time 500
+set -g display-time 1500
+set -g default-terminal "tmux-256color"
+set -g extended-keys on
+set -s terminal-features ",*:extkeys"
+set -g focus-events on
+set -g renumber-windows on
+set -g base-index 1
+setw -g pane-base-index 1
+setw -g mode-keys vi
+set -g mouse on
+set -g automatic-rename on
+set -g automatic-rename-format "#I: #{?#{==:#{window_name},window},bash,#{window_name}}"
+
+# Key Bindings
+bind -n C-Left previous-window
+bind -n C-Right next-window
+bind -n C-Down choose-session
+bind -n C-Up choose-tree
+bind -n S-Left select-pane -L
+bind -n S-Right select-pane -R
+bind -n S-Down select-pane -D
+bind -n S-Up select-pane -U
+bind v split-window -h -c "#{pane_current_path}"
+bind s split-window -v -c "#{pane_current_path}"
+bind -r M-Left resize-pane -L 5
+bind -r M-Right resize-pane -R 5
+bind -r M-Down resize-pane -D 5
+bind -r M-Up resize-pane -U 5
+bind r source-file ~/.config/tmux/tmux.conf \; display-message "~/.config/tmux/tmux.conf reloaded"
+
+# Plugins
+set -g @plugin 'tmux-plugins/tpm'
+set -g @plugin 'tmux-plugins/tmux-battery'
+set -g @plugin 'tmux-plugins/tmux-cpu'
+set -g @plugin 'catppuccin/tmux'
+
+# Catppuccin Theme
+set -g @catppuccin_flavor "frappe"
+
+# Status Bar
+set -g status 2
+set -g status-position top
+set -g status-style "bg=#{@thm_mantle}"
+set -g status-justify left
+set -g status-left ""
+
+# Right status bar
+set -g status-right-length 160
+set -g status-right ""
+
+# session
+set -ga status-right "#[fg=#{@thm_green},bg=default]"
+set -ga status-right "#{?client_prefix,#[#{fg=#{@thm_green}}]#[reverse]#[bold],}"
+set -ga status-right " #{?#{e|>:#{window_width},90}, #S,} "
+set -ga status-right "#{?client_prefix,#[none],}"
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# application
+set -ga status-right "#[fg=#{@thm_maroon},bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},80}, #{pane_current_command},} "
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# directory
+set -ga status-right "#[fg=#{@thm_blue},bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},80}, #{=/24/...:#{b:pane_current_path}},} "
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# window zoom flag
+set -ga status-right "#{?window_zoomed_flag,"
+set -ga status-right "#[fg=#{@thm_yellow}]#[bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},110}, zoom,} "
+set -ga status-right "#{E:#{@custom_separator}}"
+set -ga status-right ",}"
+
+# pane marked flag
+set -ga status-right "#{?pane_marked,"
+set -ga status-right "#[fg=#{@thm_yellow}]#[bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},110}, marked,} "
+set -ga status-right "#{E:#{@custom_separator}}"
+set -ga status-right ",}"
+
+# cpu
+set -ga status-right "#[fg=#{@thm_teal},bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},115}, #{cpu_percentage},} "
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# ram
+set -ga status-right "#[fg=#{@thm_sky},bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},115}, #{ram_percentage},} "
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# battery
+set -ga status-right "#[fg=#{@thm_pink},bg=default]"
+set -ga status-right "#{?#{e|>:#{window_width},105},"
+set -ga status-right " #{?#{battery_percentage},#{battery_icon} #{battery_percentage},#{@batt_icon_status_charged} cable} "
+set -ga status-right ","
+set -ga status-right " #{?#{battery_percentage},#{battery_icon},#{@batt_icon_status_charged}} "
+set -ga status-right "}"
+set -ga status-right "#{E:#{@custom_separator}}"
+
+# time
+set -ga status-right "#[fg=#{@thm_fg},bg=default]"
+set -ga status-right " #{?#{e|>:#{window_width},85}, %H:%M,} "
+
+set -g automatic-rename-format "#I: #{?#{==:#{window_name},window},bash,#{window_name}}"
+# Custom window name logic: Show running process if available, else default to bash
+set -g window-status-format " #I: #{?#{m:#{pane_current_command},(bash|zsh|fish)},#{window_name},#{pane_current_command}} "
+set -g window-status-current-format " #[fg=#{@thm_peach},bold,reverse]#I: #{?#{m:#{pane_current_command},(bash|zsh|fish)},#{window_name},#{pane_current_command}} "
+set -g window-status-style "fg=#{@thm_rosewater},bg=default"
+set -g window-status-current-style "fg=#{@thm_peach},bold,reverse"
+set -g window-status-last-style "fg=#{@thm_red}"
+set -g window-status-activity-style "fg=#{@thm_green},bold"
+set -g window-status-bell-style "fg=#{@thm_blue},bold"
+
+
+# Pane Appearance
+setw -g pane-border-status off
+setw -g pane-border-style "bg=default,fg=#{@thm_overlay_1}"
+setw -g pane-active-border-style "bg=default,fg=#{@thm_peach}"
+
+# Bootstrap TPM
+if "test ! -d ~/.tmux/plugins/tpm" "run 'git clone https://github.com/tmux-plugins/tpm ~/.tmux/plugins/tpm && ~/.tmux/plugins/tpm/bin/install_plugins'"
+run '~/.tmux/plugins/tpm/tpm'
+

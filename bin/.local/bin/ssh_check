@@ -1,0 +1,14 @@
+#!/bin/bash
+
+# Get the current working directory
+CURRENT_DIR="$(pwd)"
+
+# Check if running inside an SSH session
+if [[ -n "$SSH_CLIENT" || -n "$SSH_TTY" ]]; then
+    # Just open a new tab without SSH
+    kitty @ launch --type=tab --cwd="$CURRENT_DIR"
+else
+    # Default behavior (open a new tab in the current working directory)
+    exec "$SHELL"
+fi
+

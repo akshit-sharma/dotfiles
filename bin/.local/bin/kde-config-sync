@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# ~/.local/bin/kde-config-sync - Future-proof KDE Plasma 6 Configuration Sync & Backup Tool
+# Syncs global shortcuts and kwin window rules without hardcoding volatile panel layout state.
+
+set -e
+
+DOTFILES_KDE_DIR="${DOTFILES_KDE_DIR:-$HOME/dotfiles/kde/.config}"
+KDE_CONFIG_DIR="$HOME/.config"
+
+usage() {
+    cat <<EOF
+KDE Config Sync Tool (Plasma 6)
+
+Usage: kde-config-sync [COMMAND]
+
+Commands:
+  export     Save current KDE shortcuts and rules to ~/dotfiles/kde/
+  import     Apply KDE shortcuts and rules from ~/dotfiles/kde/ to ~/.config/
+  status     Show diff between live KDE config and stowed KDE config
+  help       Show this help message
+EOF
+    exit 0
+}
+
+cmd_export() {
+    echo "Exporting active KDE Plasma 6 configuration to dotfiles..."
+    mkdir -p "$DOTFILES_KDE_DIR"
+
+    if [[ -f "$KDE_CONFIG_DIR/kglobalshortcutsrc" ]]; then
+        cp "$KDE_CONFIG_DIR/kglobalshortcutsrc" "$DOTFILES_KDE_DIR/kglobalshortcutsrc"
+        echo "  [✓] Exported kglobalshortcutsrc"
+    fi
+
+    if [[ -f "$KDE_CONFIG_DIR/kwinrulesrc" ]]; then
+        cp "$KDE_CONFIG_DIR/kwinrulesrc" "$DOTFILES_KDE_DIR/kwinrulesrc"
+        echo "  [✓] Exported kwinrulesrc"
+    fi
+    echo "Export complete."
+}
+
+cmd_import() {
+    echo "Importing KDE Plasma 6 configuration from dotfiles..."
+    if [[ -f "$DOTFILES_KDE_DIR/kglobalshortcutsrc" ]]; then
+        cp "$DOTFILES_KDE_DIR/kglobalshortcutsrc" "$KDE_CONFIG_DIR/kglobalshortcutsrc"
+        echo "  [✓] Imported kglobalshortcutsrc"
+    fi
+
+    if [[ -f "$DOTFILES_KDE_DIR/kwinrulesrc" ]]; then
+        cp "$DOTFILES_KDE_DIR/kwinrulesrc" "$KDE_CONFIG_DIR/kwinrulesrc"
+        echo "  [✓] Imported kwinrulesrc"
+    fi
+
+    # Reload KWin shortcuts if running under Plasma
+    if command -v qdbus &>/dev/null; then
+        qdbus org.kde.KWin /KWin reconfigure 2>/dev/null || true
+        qdbus org.kglobalaccel /kglobalaccel reloadConfig 2>/dev/null || true
+    fi
+    echo "Import complete."
+}
+
+cmd_status() {
+    echo "=== KDE Shortcuts Diff ==="
+    diff -u "$DOTFILES_KDE_DIR/kglobalshortcutsrc" "$KDE_CONFIG_DIR/kglobalshortcutsrc" 2>/dev/null || echo "No diffs or missing file."
+}
+
+case "${1:-export}" in
+    export) cmd_export ;;
+    import) cmd_import ;;
+    status) cmd_status ;;
+    help|-h|--help) usage ;;
+    *) echo "Unknown command: $1"; usage ;;
+esac

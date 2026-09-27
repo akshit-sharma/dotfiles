@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# ~/.local/bin/dotfiles - Helper CLI for managing dotfiles stow repository
+
+set -e
+
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
+PACKAGES=(bash nvim tmux wezterm git bin theme kde)
+
+usage() {
+    cat <<EOF
+Dotfiles Manager CLI
+
+Usage: dotfiles [COMMAND]
+
+Commands:
+  status        Show git status and GNU Stow symlink status
+  stow          Link all dotfile packages using GNU Stow
+  restow        Re-link all dotfile packages (stow -R)
+  unstow        Remove all dotfile symlinks (stow -D)
+  diff          Show diffs between active configs and dotfiles repo
+  clean         Clean up broken symlinks in $HOME
+  help          Show this help message
+EOF
+    exit 0
+}
+
+check_stow() {
+    if ! command -v stow &>/dev/null; then
+        echo "Error: 'stow' is not installed."
+        echo "Install it via your package manager: sudo pacman -S stow"
+        exit 1
+    fi
+}
+
+cmd_status() {
+    echo "=== Dotfiles Git Status ==="
+    git -C "$DOTFILES_DIR" status -s
+    echo ""
+    echo "=== Stow Package Status ==="
+    for pkg in "${PACKAGES[@]}"; do
+        if [[ -d "$DOTFILES_DIR/$pkg" ]]; then
+            echo "  [✓] $pkg (package directory present)"
+        else
+            echo "  [x] $pkg (missing package directory)"
+        fi
+    done
+}
+
+cmd_stow() {
+    check_stow
+    echo "Stowing dotfile packages into $HOME..."
+    cd "$DOTFILES_DIR"
+    for pkg in "${PACKAGES[@]}"; do
+        if [[ -d "$pkg" ]]; then
+            stow -v -R --target="$HOME" "$pkg"
+        fi
+    done
+    echo "Stow complete."
+}
+
+cmd_restow() {
+    cmd_stow
+}
+
+cmd_unstow() {
+    check_stow
+    echo "Unstowing dotfile packages..."
+    cd "$DOTFILES_DIR"
+    for pkg in "${PACKAGES[@]}"; do
+        if [[ -d "$pkg" ]]; then
+            stow -v -D --target="$HOME" "$pkg"
+        fi
+    done
+    echo "Unstow complete."
+}
+
+cmd_diff() {
+    echo "=== Diffing active configs with dotfiles repository ==="
+    git -C "$DOTFILES_DIR" diff
+}
+
+cmd_clean() {
+    echo "Cleaning up broken symlinks in $HOME..."
+    find "$HOME" -maxdepth 3 -xtype l -delete 2>/dev/null || true
+    echo "Cleanup complete."
+}
+
+case "${1:-status}" in
+    status) cmd_status ;;
+    stow) cmd_stow ;;
+    restow) cmd_restow ;;
+    unstow) cmd_unstow ;;
+    diff) cmd_diff ;;
+    clean) cmd_clean ;;
+    help|-h|--help) usage ;;
+    *) echo "Unknown command: $1"; usage ;;
+esac

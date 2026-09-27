@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# ~/.local/bin/twk - Upgraded Interactive Tmux Workon & Session Manager
+# Spawns or attaches to a tmux session with 5 pre-configured windows,
+# isolated shell history per tab, and optional Python virtualenv auto-activation.
+
+set -e
+
+# Configurable defaults
+WORKON_HOME="${WORKON_HOME:-$HOME/.virtualenvs}"
+PROJECT_HOME="${PROJECT_HOME:-$HOME/Projects}"
+HISTDIR="$HOME/.cache/bash_history"
+DEFAULT_WINDOW_COUNT=5
+
+usage() {
+    cat <<EOF
+Usage: twk [SESSION_NAME|DIR_PATH] [-e VENV_NAME] [-w WORK_DIR] [-i|--select]
+
+Options:
+  SESSION_NAME       Name of the session or folder to open
+  -e VENV_NAME       Virtual environment to activate
+  -w WORK_DIR        Working directory path
+  -i, --select       Interactively select a session/directory with fzf
+  -h, --help         Show this help message
+EOF
+    exit 0
+}
+
+SESSION_NAME=""
+VENV_NAME=""
+WORK_DIR=""
+INTERACTIVE=false
+
+# Parse command-line arguments
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -e)
+            shift
+            VENV_NAME="$1"
+            ;;
+        -w)
+            shift
+            WORK_DIR="$1"
+            ;;
+        -i|--select)
+            INTERACTIVE=true
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            if [[ -z "$SESSION_NAME" ]]; then
+                SESSION_NAME="$1"
+            else
+                echo "Error: Unknown argument '$1'"
+                usage
+            fi
+            ;;
+    esac
+    shift
+done
+
+# Interactive mode selection with FZF if no session provided or -i flag passed
+if [[ -z "$SESSION_NAME" && -z "$WORK_DIR" ]] || [[ "$INTERACTIVE" == true ]]; then
+    if command -v fzf &>/dev/null; then
+        # Gather active tmux sessions & candidate project directories
+        CHOICES=$(
+            {
+                # Active sessions
+                tmux list-sessions -F '[SESSION] #S' 2>/dev/null || true
+                # Project directories in ~/Projects
+                if [[ -d "$PROJECT_HOME" ]]; then
+                    find "$PROJECT_HOME" -maxdepth 2 -mindepth 1 -type d ! -path '*/.*' -exec printf '[PROJECT] %s\n' {} + 2>/dev/null
+                fi
+                # Current directory option
+                printf '[DIR] %s\n' "$PWD"
+            } | sort -u
+        )
+
+        SELECTED=$(echo "$CHOICES" | fzf --prompt="Select Workspace/Session: " --height=40% --reverse --header="[Enter] Select | [Ctrl-C] Cancel")
+        if [[ -z "$SELECTED" ]]; then
+            echo "No selection made. Exiting."
+            exit 0
+        fi
+
+        TYPE=$(echo "$SELECTED" | awk '{print $1}')
+        VAL=$(echo "$SELECTED" | cut -d' ' -f2-)
+
+        if [[ "$TYPE" == "[SESSION]" ]]; then
+            SESSION_NAME="$VAL"
+        elif [[ "$TYPE" == "[PROJECT]" || "$TYPE" == "[DIR]" ]]; then
+            WORK_DIR="$VAL"
+            SESSION_NAME=$(basename "$WORK_DIR" | tr ' .' '--' | tr -cd '[:alnum:]_-')
+        fi
+    fi
+fi
+
+# Fallback: if still no session name, use current directory name
+if [[ -z "$SESSION_NAME" ]]; then
+    if [[ -n "$WORK_DIR" ]]; then
+        SESSION_NAME=$(basename "$WORK_DIR" | tr ' .' '--' | tr -cd '[:alnum:]_-')
+    else
+        WORK_DIR="$PWD"
+        SESSION_NAME=$(basename "$PWD" | tr ' .' '--' | tr -cd '[:alnum:]_-')
+    fi
+fi
+
+# Default WORK_DIR to PWD if not set
+if [[ -z "$WORK_DIR" ]]; then
+    WORK_DIR="$PWD"
+fi
+
+# Expand ~ in WORK_DIR
+WORK_DIR="${WORK_DIR/#\~/$HOME}"
+
+if [[ ! -d "$WORK_DIR" ]]; then
+    echo "Error: Directory '$WORK_DIR' does not exist."
+    exit 1
+fi
+
+# Sanitize session name
+SESSION_NAME=$(echo "$SESSION_NAME" | tr ' .' '--' | tr -cd '[:alnum:]_-')
+
+# Auto-detect virtual environment if not explicitly provided
+if [[ -z "$VENV_NAME" ]]; then
+    if [[ -d "$WORKON_HOME/$SESSION_NAME" ]]; then
+        VENV_NAME="$SESSION_NAME"
+    elif [[ -d "$WORK_DIR/.venv" ]]; then
+        VENV_PATH="$WORK_DIR/.venv"
+    elif [[ -d "$WORK_DIR/venv" ]]; then
+        VENV_PATH="$WORK_DIR/venv"
+    fi
+else
+    if [[ -d "$WORKON_HOME/$VENV_NAME" ]]; then
+        VENV_PATH="$WORKON_HOME/$VENV_NAME"
+    elif [[ -d "$VENV_NAME" ]]; then
+        VENV_PATH="$VENV_NAME"
+    fi
+fi
+
+# Check if session already exists
+if tmux has-session -t "$SESSION_NAME" 2>/dev/null; then
+    if [[ -n "$TMUX" ]]; then
+        tmux switch-client -t "$SESSION_NAME"
+    else
+        tmux attach-session -t "$SESSION_NAME"
+    fi
+    exit 0
+fi
+
+# Ensure history directory exists
+mkdir -p "$HISTDIR"
+
+# Create new session in detached mode
+tmux new-session -d -s "$SESSION_NAME" -c "$WORK_DIR" -n "editor"
+
+# Define 5 windows: editor, runner, extra, logs, misc
+WINDOW_NAMES=("editor" "runner" "extra" "logs" "misc")
+
+for idx in "${!WINDOW_NAMES[@]}"; do
+    win_num=$((idx + 1))
+    win_name="${WINDOW_NAMES[$idx]}"
+
+    if [[ "$win_num" -gt 1 ]]; then
+        tmux new-window -t "$SESSION_NAME:$win_num" -n "$win_name" -c "$WORK_DIR"
+    fi
+
+    # Set window-specific history file
+    hist_file="$HISTDIR/${SESSION_NAME}.${win_num}.sh"
+    tmux send-keys -t "$SESSION_NAME:$win_num" "export HISTFILE=\"$hist_file\"; export HISTSIZE=10000; export HISTFILESIZE=20000; shopt -s histappend; history -c; history -r" C-m
+
+    # Activate virtual environment if available
+    if [[ -n "$VENV_PATH" && -f "$VENV_PATH/bin/activate" ]]; then
+        tmux send-keys -t "$SESSION_NAME:$win_num" "source \"$VENV_PATH/bin/activate\"" C-m
+    elif [[ -n "$VENV_NAME" && -d "$WORKON_HOME/$VENV_NAME" ]]; then
+        tmux send-keys -t "$SESSION_NAME:$win_num" "workon \"$VENV_NAME\"" C-m
+    fi
+done
+
+# Focus window 1 (editor)
+tmux select-window -t "$SESSION_NAME:1"
+
+# Attach or switch client
+if [[ -n "$TMUX" ]]; then
+    tmux switch-client -t "$SESSION_NAME"
+else
+    tmux attach-session -t "$SESSION_NAME"
+fi

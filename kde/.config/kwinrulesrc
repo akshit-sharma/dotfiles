@@ -1,0 +1,13 @@
+[General]
+count=1
+rules=b7ca7fc8-dad8-4b8f-b4a1-6861c35794bc
+
+[b7ca7fc8-dad8-4b8f-b4a1-6861c35794bc]
+Description=Window settings for firefox
+above=true
+aboverule=3
+title=Picture-in-Picture
+titlematch=1
+types=1
+wmclass=firefox
+wmclassmatch=1

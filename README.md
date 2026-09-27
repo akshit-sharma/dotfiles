@@ -1,133 +1,106 @@
-# disclamer
-This repository is highly unstable. It contains my personal configuration for the system and will be changed rapidly without concern for cross-platform compatibility. The script will have a few cases to handle backword script version compatibility and these will be modified as they appear.
+# Dotfiles Repository
 
-Feel free to modify the repository and make it your own.
+Modular, high-performance Linux dotfiles repository for Arch Linux with GNU Stow, Neovim (Lua), Tmux (Catppuccin), WezTerm, and KDE Plasma 6 integration.
 
-# quick install
+## Package Architecture (GNU Stow Layout)
 
-```bash
-DOTFILES_SCRIPT_DIR=${HOME}/dotfiles; curl -fsSl https://raw.githubusercontent.com/akshit-sharma/dotfiles/master/download_and_install.sh | bash
-```
-or 
-set DOTFILES_SCRIPT_DIR enviroment variable
-```bash
-DOTFILES_SCRIPT_DIR=${HOME}/dotfiles
-```
-then run the script to install in some other folder
-```bash
-curl -fsSl https://raw.githubusercontent.com/akshit-sharma/dotfiles/master/download_and_install.sh | bash
-```
-
-# normal install 
-```bash
-git clone https://github.com/akshit-sharma/dotfiles.git
-```
-or 
-```bash
-git clone git@github.com:akshit-sharma/dotfiles.git
-```
-
-Note: script will not be able to push automatically, if you have configured with https. It will ask for password everytime
-
-
-# cheatsheet for vim
-
-> Simple cheatsheet for my personal ~/.vimrc file
-
-## normal mode
-```bash
-C-n            # open NERDTree
-```
-
-## function key shortcuts
-```bash
-F4             # switch between header/source cpp fike
-
-F7             # make
-S-F7           # make clean
-
-F9             # toggle quickfix window
-
-C-F11          # make ctags in root of current folder
-S-F11          # make ctags inside .git of current folder 
-```
-
-## alias shortcuts
-```bash
-<Leader> for vim is \ (backslash)
-<Leader>S        # toggle scrollbind
-
-<Leader>d        # goto definition (F12) ctags should be present
-
-<Leader>th       # goto first tab
-<Leader>tk       # goto next tab
-<Leader>tj       # goto prev tab
-<Leader>tl       # goto last tab
-<Leader>tt       # tabedit (open file in new tab)
-<leader>tm num   # move current tab to num pos
-<Leader>td       # close current tab
-<Leader>tn       # open new tab
-<Leader>ts       # tab split
-
-<Leader>Y        # toggle syntastic checking
-
-#d             # for #define
-#i             # for #include
-#b             # for starting of block comment
-#e             # for ending of block comment
-#l             # for line separation
-```
-
-
-## visual mode
-```bash
-:gc            # toggle comments
-```
-
-## easymotion
-```bash
-<Leader> for easy motion is f
-
-<Leader>s{char}{char}   # to move to {char}{char}
-<Leader>L               # to move to line
-
-EasyMotion <Plug> table                       *easymotion-plug-table*
-
-    <Plug> Mapping Table | Default
-    ---------------------|----------------------------------------------
-    <Plug>(easymotion-f) | <Leader>f{char}
-    <Plug>(easymotion-F) | <Leader>F{char}
-    <Plug>(easymotion-t) | <Leader>t{char}
-    <Plug>(easymotion-T) | <Leader>T{char}
-    <Plug>(easymotion-w) | <Leader>w
-    <Plug>(easymotion-W) | <Leader>W
-    <Plug>(easymotion-b) | <Leader>b
-    <Plug>(easymotion-B) | <Leader>B
-    <Plug>(easymotion-e) | <Leader>e
-    <Plug>(easymotion-E) | <Leader>E
-    <Plug>(easymotion-ge)| <Leader>ge
-    <Plug>(easymotion-gE)| <Leader>gE
-    <Plug>(easymotion-j) | <Leader>j
-    <Plug>(easymotion-k) | <Leader>k
-    <Plug>(easymotion-n) | <Leader>n
-    <Plug>(easymotion-N) | <Leader>N
-    <Plug>(easymotion-s) | <Leader>s
+This repository is structured into isolated, top-level **GNU Stow** packages:
 
 ```
+~/dotfiles/
+├── install.sh                  # One-command installer using stow
+├── README.md
+├── archive_backup/             # Tarball backup of legacy configurations
+├── bash/                       # Target: ~
+│   ├── .bashrc                 # Clean entrypoint (<25 lines)
+│   └── .bashrc.d/              # Modular scripts
+│       ├── 000_env.sh          # Environment & XDG variables
+│       ├── 010_path.sh         # System & local PATH additions
+│       ├── 020_aliases.sh      # Essential aliases (ls, grep, rvim, ovim, twk, theme)
+│       ├── 030_lazy_loaders.sh # Lazy loaders & tool completions
+│       ├── 040_wezterm.sh      # WezTerm SSH domain launcher (wssh)
+│       ├── 050_git_prompt.sh   # PS1 prompt & merge conflict indicator
+│       ├── 100_tmux_history.sh # Per-window history isolation
+│       ├── 110_tmux_status.sh  # Real-time tmux status reporting (@cmd_status)
+│       ├── 150_fzf.sh          # FZF options & Vim-like keybindings
+│       ├── 160_theme.sh        # Theme-toggle env & completions
+│       └── 200_github.sh       # GitHub CLI helpers & fzf pickers
+├── nvim/                       # Target: ~/.config/nvim (Lua, lazy.nvim, LSP)
+├── tmux/                       # Target: ~/.config/tmux (Catppuccin, scripts, TPM)
+├── wezterm/                    # Target: ~/.config/wezterm (wezterm.lua)
+├── git/                        # Target: ~ (.gitconfig)
+├── theme/                      # Target: ~/.config/theme (theme-toggle env)
+├── kde/                        # Target: ~/.config (KDE Plasma 6 shortcuts & rules)
+└── bin/                        # Target: ~/.local/bin
+    └── .local/bin/
+        ├── twk                 # Upgraded 5-window tmux workspace manager
+        ├── dotfiles            # Dotfiles management CLI helper
+        ├── kde-config-sync     # KDE shortcuts & rules backup/restore tool
+        └── theme-toggle        # System-wide Light/Dark theme switcher
+```
 
-## gutentags
-# Keymaps
+---
 
-| keymap | desc |
-|--------|------|
-| `<leader>gs` | Find symbol (reference) under cursor |
-| `<leader>gg` | Find symbol definition under cursor |
-| `<leader>gd` | Functions called by this function |
-| `<leader>gc` | Functions calling this function |
-| `<leader>gt` | Find text string under cursor |
-| `<leader>ge` | Find egrep pattern under cursor |
-| `<leader>gf` | Find file name under cursor |
-| `<leader>gi` | Find files #including the file name under cursor |
-| `<leader>ga` | Find places where current symbol is assigned |
+## Installation & Quick Start
 
+### 1. Install GNU Stow
+```bash
+sudo pacman -S stow
+```
 
+### 2. Stow Packages
+You can stow all packages automatically using the installer:
+```bash
+cd ~/dotfiles
+./install.sh
+```
+
+Or stow individual packages manually:
+```bash
+stow -R bash nvim tmux wezterm git bin theme kde
+```
+
+---
+
+## Custom Tooling & Workflows
+
+### 1. Upgraded `twk` (tmux-workon)
+Spawns or attaches to a tmux workspace with 5 pre-configured windows (`editor`, `runner`, `extra`, `logs`, `misc`), automatic virtual environment detection, and tab-isolated history.
+
+```bash
+# Interactive workspace launcher (FZF picker)
+twk
+
+# Launch session for specific folder or session name
+twk myproject
+
+# Explicit virtual environment
+twk myproject -e myenv
+```
+
+### 2. `dotfiles` Management CLI
+Manage package symlinks and check repository diffs cleanly:
+
+```bash
+dotfiles status    # View stow package status & git state
+dotfiles stow      # Re-stow all packages
+dotfiles diff      # View diffs against active system configs
+dotfiles clean     # Clean broken symlinks in $HOME
+```
+
+### 3. Future-Proof KDE Plasma 6 Sync (`kde-config-sync`)
+Keeps keybindings (`kglobalshortcutsrc`) and window manager rules (`kwinrulesrc`) in dotfiles without hardcoding volatile desktop panel applet state:
+
+```bash
+kde-config-sync export  # Save active KDE shortcuts & rules to ~/dotfiles/kde/
+kde-config-sync import  # Restore KDE shortcuts & rules to ~/.config/
+```
+
+### 4. `theme-toggle` (System Theme Switcher)
+Seamlessly switches terminals, Neovim, and Tmux between Light (Catppuccin Latte) and Dark (Catppuccin Frappé) themes:
+
+```bash
+theme toggle
+theme dark
+theme light
+```

@@ -1,5 +1,0 @@
-[requires]
-glm/0.9.9.8
-
-[generators]
-cmake_find_package_multi

@@ -1,0 +1,365 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# Universal Theme Controller (KDE Plasma, WezTerm, tmux, Neovim, GTK, CLI)
+# ==============================================================================
+
+set -euo pipefail
+
+THEME_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/theme"
+MODE_FILE="$THEME_DIR/mode"
+CURRENT_FILE="$THEME_DIR/current"
+ENV_FILE="$THEME_DIR/env.sh"
+
+mkdir -p "$THEME_DIR"
+
+# ------------------------------------------------------------------------------
+# Helper: Detect OS/Desktop theme preference
+# ------------------------------------------------------------------------------
+detect_os_theme() {
+    # Check KDE ColorScheme
+    if command -v kreadconfig6 &>/dev/null; then
+        local kde_scheme
+        kde_scheme=$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)
+        if [[ "$kde_scheme" =~ [Ll]ight ]]; then
+            echo "light"
+            return
+        elif [[ "$kde_scheme" =~ [Dd]ark ]]; then
+            echo "dark"
+            return
+        fi
+    elif command -v kreadconfig5 &>/dev/null; then
+        local kde_scheme
+        kde_scheme=$(kreadconfig5 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)
+        if [[ "$kde_scheme" =~ [Ll]ight ]]; then
+            echo "light"
+            return
+        elif [[ "$kde_scheme" =~ [Dd]ark ]]; then
+            echo "dark"
+            return
+        fi
+    fi
+
+    # Check GNOME / FreeDesktop portal color-scheme
+    if command -v gsettings &>/dev/null; then
+        local gsettings_scheme
+        gsettings_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null || true)
+        if [[ "$gsettings_scheme" == *"prefer-light"* ]]; then
+            echo "light"
+            return
+        elif [[ "$gsettings_scheme" == *"prefer-dark"* ]]; then
+            echo "dark"
+            return
+        fi
+    fi
+
+    echo "dark"
+}
+
+# ------------------------------------------------------------------------------
+# Helper: Get current active resolved theme ("light" or "dark")
+# ------------------------------------------------------------------------------
+get_current_theme() {
+    if [[ -f "$CURRENT_FILE" ]]; then
+        cat "$CURRENT_FILE"
+    else
+        detect_os_theme
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Helper: Get configured mode ("light", "dark", or "system")
+# ------------------------------------------------------------------------------
+get_mode() {
+    if [[ -f "$MODE_FILE" ]]; then
+        cat "$MODE_FILE"
+    else
+        echo "system"
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Apply theme to KDE Plasma & FreeDesktop/GTK
+# ------------------------------------------------------------------------------
+apply_kde_gtk() {
+    local target_theme="$1"
+    local mode="$2"
+
+    _run_kde_apply() {
+        if [[ "$target_theme" == "light" ]]; then
+            plasma-apply-colorscheme BreezeLight &>/dev/null || true
+            qdbus6 org.kde.GtkConfig /GtkConfig org.kde.GtkConfig.setGtkTheme "Breeze" &>/dev/null || true
+            if command -v gsettings &>/dev/null; then
+                gsettings set org.gnome.desktop.interface color-scheme 'prefer-light' &>/dev/null || true
+                gsettings set org.gnome.desktop.interface gtk-theme 'Breeze' &>/dev/null || true
+            fi
+        else
+            plasma-apply-colorscheme BreezeDark &>/dev/null || true
+            qdbus6 org.kde.GtkConfig /GtkConfig org.kde.GtkConfig.setGtkTheme "Breeze-Dark" &>/dev/null || true
+            if command -v gsettings &>/dev/null; then
+                gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' &>/dev/null || true
+                gsettings set org.gnome.desktop.interface gtk-theme 'Breeze-Dark' &>/dev/null || true
+            fi
+        fi
+        dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0 &>/dev/null || true
+    }
+
+    # Pulse 1: Immediate
+    _run_kde_apply
+
+    # Pulse 2: Follow-up after 150ms to ensure all asynchronous daemons catch it
+    (
+        sleep 0.15
+        _run_kde_apply
+    ) &
+
+    if [[ "$mode" == "system" ]] && command -v gsettings &>/dev/null; then
+        gsettings set org.gnome.desktop.interface color-scheme 'default' &>/dev/null || true
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Apply theme to tmux
+# ------------------------------------------------------------------------------
+apply_tmux() {
+    local target_theme="$1"
+    if ! command -v tmux &>/dev/null; then
+        return
+    fi
+
+    # Only run if tmux server is active
+    if ! tmux info &>/dev/null; then
+        return
+    fi
+
+    local flavor
+    if [[ "$target_theme" == "light" ]]; then
+        flavor="latte"
+    else
+        flavor="frappe"
+    fi
+
+    # Unset all cached @thm_* variables so catppuccin flavor cleanly updates
+    for opt in $(tmux show-options -g 2>/dev/null | grep -o '@thm_[a-z0-9_]*' | sort -u); do
+        tmux set -ug "$opt" 2>/dev/null || true
+    done
+
+    tmux set -g @catppuccin_flavor "$flavor" &>/dev/null || true
+    
+    local theme_file="$HOME/.tmux/plugins/tmux/themes/catppuccin_${flavor}_tmux.conf"
+    if [[ -f "$theme_file" ]]; then
+        tmux source-file "$theme_file" &>/dev/null || true
+    fi
+
+    # Reload tmux config so statusline re-renders with fresh colors
+    if [[ -f "$HOME/.config/tmux/tmux.conf" ]]; then
+        tmux source-file "$HOME/.config/tmux/tmux.conf" &>/dev/null || true
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Apply theme to Neovim (Active Sockets)
+# ------------------------------------------------------------------------------
+apply_neovim() {
+    # Neovim is automatically updated in real-time via the fs_event watcher in lua/core/theme.lua
+    # whenever ~/.config/theme/current is updated.
+    :
+}
+
+# ------------------------------------------------------------------------------
+# Apply theme to WezTerm
+# ------------------------------------------------------------------------------
+apply_wezterm() {
+    if [[ -f "$HOME/.config/wezterm/wezterm.lua" ]]; then
+        touch "$HOME/.config/wezterm/wezterm.lua"
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Apply theme to Antigravity & VS Code (Solarized Dark / Solarized Light)
+# ------------------------------------------------------------------------------
+apply_vscode_antigravity() {
+    local target_theme="$1"
+    local color_theme
+    if [[ "$target_theme" == "light" ]]; then
+        color_theme="Solarized Light"
+    else
+        color_theme="Solarized Dark"
+    fi
+
+    local python_updater='
+import json, sys
+p = sys.argv[1]
+theme = sys.argv[2]
+try:
+    with open(p, "r") as f:
+        data = json.load(f)
+    data["workbench.colorTheme"] = theme
+    data["workbench.preferredDarkColorTheme"] = "Solarized Dark"
+    data["workbench.preferredLightColorTheme"] = "Solarized Light"
+    data["window.autoDetectColorScheme"] = False
+    with open(p, "w") as f:
+        json.dump(data, f, indent=4)
+except Exception:
+    pass
+'
+
+    _update_vscode_files() {
+        for settings_file in \
+            "$HOME/.config/Antigravity/User/settings.json" \
+            "$HOME/.config/Antigravity IDE/User/settings.json" \
+            "$HOME/.config/Code/User/settings.json"; do
+            if [[ -f "$settings_file" ]]; then
+                python3 -c "$python_updater" "$settings_file" "$color_theme" 2>/dev/null || true
+                touch "$settings_file"
+            fi
+        done
+    }
+
+    # Pulse 1: Immediate write
+    _update_vscode_files
+
+    # Pulse 2: Follow-up write after 150ms in background so Electron catches it without fail
+    (
+        sleep 0.15
+        _update_vscode_files
+    ) &
+}
+
+# ------------------------------------------------------------------------------
+# Update Environment Cache (for fzf, bat, delta, etc.)
+# ------------------------------------------------------------------------------
+update_env_file() {
+    local target_theme="$1"
+    local mode="$2"
+
+    cat <<EOF > "$ENV_FILE"
+# Auto-generated by theme-toggle. DO NOT EDIT DIRECTLY.
+export THEME_MODE="$mode"
+export THEME_CURRENT="$target_theme"
+
+if [[ "$target_theme" == "light" ]]; then
+    export BAT_THEME="Catppuccin Latte"
+    export DELTA_FEATURES="+light-mode"
+else
+    export BAT_THEME="Catppuccin Frappe"
+    export DELTA_FEATURES="+dark-mode"
+fi
+EOF
+}
+
+# ------------------------------------------------------------------------------
+# Send Desktop Notification
+# ------------------------------------------------------------------------------
+notify_user() {
+    local target_theme="$1"
+    local mode="$2"
+
+    local icon="preferences-desktop-theme"
+    local title=""
+    if [[ "$target_theme" == "light" ]]; then
+        icon="weather-clear"
+        title="☀️ Light Mode"
+    else
+        icon="weather-clear-night"
+        title="🌙 Dark Mode"
+    fi
+
+    # 1. Native KDE On-Screen Display (OSD badge)
+    qdbus6 org.kde.plasmashell /org/kde/osdService org.kde.osdService.showText "$icon" "$title" &>/dev/null || true
+
+    # 2. Synchronous Desktop Notification (instantly replaces previous popup)
+    if command -v notify-send &>/dev/null && [[ -n "${DISPLAY:-${WAYLAND_DISPLAY:-}}" ]]; then
+        notify-send -a "Theme Controller" \
+            -h string:x-canonical-private-synchronous:theme-notification \
+            -i "$icon" \
+            -t 1500 \
+            "Theme Switcher" "Active: <b>${target_theme^} Mode</b> (${mode^})" &>/dev/null || true
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Core Theme Setting Logic
+# ------------------------------------------------------------------------------
+set_theme() {
+    local mode="$1" # "light", "dark", or "system"
+    local resolved_theme
+
+    if [[ "$mode" == "system" ]]; then
+        resolved_theme=$(detect_os_theme)
+    else
+        resolved_theme="$mode"
+    fi
+
+    # Save state
+    echo "$mode" > "$MODE_FILE"
+    echo "$resolved_theme" > "$CURRENT_FILE"
+    update_env_file "$resolved_theme" "$mode"
+
+    # Broadcast updates to all subsystems
+    apply_kde_gtk "$resolved_theme" "$mode"
+    apply_tmux "$resolved_theme"
+    apply_neovim "$resolved_theme"
+    apply_wezterm "$resolved_theme"
+    apply_vscode_antigravity "$resolved_theme"
+
+    notify_user "$resolved_theme" "$mode"
+
+    echo "Theme mode set to: $mode (Resolved: $resolved_theme)"
+}
+
+# ------------------------------------------------------------------------------
+# Subcommand Dispatch
+# ------------------------------------------------------------------------------
+case "${1:-toggle}" in
+    light|Light)
+        set_theme "light"
+        ;;
+    dark|Dark)
+        set_theme "dark"
+        ;;
+    system|System)
+        set_theme "system"
+        ;;
+    toggle)
+        current_mode=$(get_mode)
+        case "$current_mode" in
+            light)
+                set_theme "dark"
+                ;;
+            dark)
+                set_theme "light"
+                ;;
+            system|*)
+                current_resolved=$(get_current_theme)
+                if [[ "$current_resolved" == "light" ]]; then
+                    set_theme "dark"
+                else
+                    set_theme "light"
+                fi
+                ;;
+        esac
+        ;;
+    cycle)
+        current_mode=$(get_mode)
+        case "$current_mode" in
+            light)
+                set_theme "dark"
+                ;;
+            dark)
+                set_theme "system"
+                ;;
+            system|*)
+                set_theme "light"
+                ;;
+        esac
+        ;;
+    status)
+        echo "Mode: $(get_mode)"
+        echo "Current: $(get_current_theme)"
+        echo "OS Detected: $(detect_os_theme)"
+        ;;
+    *)
+        echo "Usage: $(basename "$0") {light|dark|system|toggle|cycle|status}"
+        exit 1
+        ;;
+esac
