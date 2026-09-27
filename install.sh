@@ -27,7 +27,7 @@ cd "$DOTFILES_DIR"
 for pkg in "${PACKAGES[@]}"; do
     if [[ -d "$pkg" ]]; then
         echo " -> Stowing package: $pkg"
-        stow -v -R --target="$HOME" "$pkg"
+        stow --target="$HOME" "$pkg"
     fi
 done
 
