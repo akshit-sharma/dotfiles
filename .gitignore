@@ -1,4 +1,22 @@
-
+# OS & System Junk
+.DS_Store
+Thumbs.db
+*~
 *.swp
-script_output.txt
+*.swo
+*.swn
+*.un~
+.netrwhist
 
+# Shell / Logs / Local output
+script_output.txt
+*.log
+*.tmp
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.pyo
+
+# Local backup archives
+archive_backup/*.tar.gz
