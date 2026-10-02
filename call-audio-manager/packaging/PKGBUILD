@@ -1,0 +1,24 @@
+# Maintainer: Akshit Sharma <akshit@local>
+pkgname=call-audio-manager
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="GUI and CLI tool for managing temporary PipeWire call audio routing & browser sharing on KDE Plasma"
+arch=('any')
+url="https://github.com/akshit-sharma/dotfiles"
+license=('MIT')
+depends=('pipewire' 'wireplumber' 'pipewire-pulse' 'python' 'python-pyside6' 'libnotify')
+makedepends=('python-setuptools')
+source=()
+sha256sums=()
+
+package() {
+    cd "${srcdir}/.."
+    local site_pkgs=$(python -c "import sys; print(f'usr/lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages')")
+    install -d "${pkgdir}/usr/bin"
+    install -d "${pkgdir}/${site_pkgs}/call_audio_manager"
+    install -d "${pkgdir}/usr/share/applications"
+
+    cp -r call_audio_manager/* "${pkgdir}/${site_pkgs}/call_audio_manager/"
+    install -m 755 call_audio_manager/main.py "${pkgdir}/usr/bin/call-audio-manager"
+    install -m 644 packaging/call-audio-manager.desktop "${pkgdir}/usr/share/applications/"
+}

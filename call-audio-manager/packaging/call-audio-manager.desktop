@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Call Audio Manager
+Comment=Manage temporary audio routing for phone calls and application audio sharing on PipeWire/KDE Plasma
+Exec=call-audio-manager
+Icon=audio-headset
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Utility;Qt;KDE;
+Keywords=PipeWire;WirePlumber;Audio;Phone;Call;Routing;Bluetooth;KDE;
+StartupNotify=true
